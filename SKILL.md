@@ -1,9 +1,9 @@
 ---
-name: skill-evals
+name: agent-evals
 description: Use when testing whether a skill, a prompt, an instruction, a model, or an effort level does its job, when comparing two versions of one, or when deciding what to do with such a test's result.
 ---
 
-# Skill evals
+# Agent evals
 
 Test a change on real past work, beside what it replaces, and let someone who doesn't know which is which judge the results.
 
@@ -60,7 +60,8 @@ When the change fixes a failure, the old arm must show it. The real run counts a
 - Have it read the work in full, run what it needs to, and report for each arm what it does well, what's wrong, how serious each problem is, a score, and whether it would accept the work. Every problem cites its evidence.
 - Count wrong claims and needless additions against an arm, as well as what it missed. A fault the project already had counts only against an arm that makes it worse.
 - Let a check decide alone only on a clear-cut task. On a judged one, give its result to the grader as evidence, produced the same way for every arm.
-- Compare scores only within one grading. Across gradings, compare each arm's gap to an arm both graded.
+- When the work is a list of problems, such as a review, score each arm by its share of the real problems any arm raised, and count its wrong claims beside that.
+- Compare scores only within one grading. Across gradings, compare each arm's gap to an arm both graded. To add an arm later, grade it beside arms already graded instead of grading everything again.
 
 ## Check the grades
 

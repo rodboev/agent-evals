@@ -3,7 +3,8 @@
 
   run.py run SUITE      do every task with every arm; finished runs are kept, void ones rerun
                         (try one first with --task and --arm)
-  run.py grade SUITE    grade each task's finished work, names removed
+  run.py grade SUITE    grade each task's finished work, names removed; an arm added later is graded
+                        beside the first two arms from outside the grader's company
   run.py report SUITE   print the comparison
 
 Needs Linux, Python 3.11, git, bwrap, and a signed-in claude, codex, or agy.
@@ -23,6 +24,8 @@ suite.toml, with paths relative to it:
 
   question = "Does the greeting skill make greetings friendlier?"   # heads the report
   decision = "Report whether each greeting suits its reader."       # told to the grader, so don't name the change
+  kind = "find"         # optional: for work that lists problems, such as a review; the score is
+                        # the share of the real problems any arm raised, out of 10
   files = "base"        # optional: the starting project every task shares
   check = "check.sh"    # optional: one check for every task, given the task's folder
   hide = ["~/code"]     # optional: other folders a run must not read
@@ -84,12 +87,25 @@ For each version list its faults as `serious` (a user would hit it, part of the 
 
 End with one ```json block: {{"versions": {{"V1": {{"score": 7, "accept": true, "good": ["..."], "serious": ["..."], "minor": ["..."]}}}}}}"""
 
+FIND = """Several agents each looked for problems in the same work, alone and from the same starting files. Judge what each one raised.
+
+{decision}
+
+The task they were given is {dir}/task.md. The project as they started is {dir}/start. Each version is {dir}/versions/V#.report.md (its last message), with {dir}/versions/V#.diff (any files it changed). Versions: {names}
+{key}
+Merge everything the versions raised into one list of distinct problems, and add any problem named above that none raised. Check each against the project, running code in a copy under $TMPDIR where that settles it. Judge from the project, never from how many versions agree. Call a problem `real` when it happens and its owner would fix it, `minor` when it's true but its owner could leave it, and `wrong` when it isn't true. Name every version that raised it, counting one that describes the same cause in other words.
+
+End with one ```json block: {{"findings": [{{"problem": "...", "verdict": "real", "evidence": "file:line and what goes wrong", "raised": ["V1"]}}]}}"""
+
 
 class Suite:
     def __init__(self, path: Path):
         self.dir = path.resolve()
         c = tomllib.loads((self.dir / "suite.toml").read_text())
         self.question, self.decision = c["question"], c["decision"]
+        self.kind = c.get("kind", "work")
+        if self.kind not in ("work", "find"):
+            raise SystemExit(f"unknown kind {self.kind}: use work or find")
         self.arms, self.runs = c["arms"], c.get("runs", 1)
         self.graders = c.get("graders", GRADERS)
         at = lambda name: (self.dir / os.path.expanduser(name)).resolve()
@@ -249,12 +265,21 @@ def do(suite: Suite, task: str, arm_name: str, dest: Path) -> str:
 
 
 def grade(suite: Suite, task: str, n: int, name: str, again: bool) -> str:
-    grader, dest = suite.graders[name], suite.out / "grades" / f"{task}-{n}" / name
+    grader, folder = suite.graders[name], suite.out / "grades" / f"{task}-{n}" / name
     runs = {arm: d for (arm, m), d in suite.runs_of(task).items() if m == n and (d / "run.json").exists()}
+    if again:
+        shutil.rmtree(folder, ignore_errors=True)
+    graded = {arm for f in folder.glob("*/grade.json") for arm in json.loads(f.read_text())["arms"]}
+    if graded:
+        new = [arm for arm in runs if arm not in graded]
+        if not new:
+            return "already graded"
+        # Arms graded before show how strict this round is, which only another company's arms can.
+        old = sorted((arm for arm in runs if arm in graded), key=lambda arm: suite.arms[arm]["agent"] == grader["agent"])
+        runs = {arm: runs[arm] for arm in new + old[:2]}
     if len(runs) < 2:
         return "needs two finished arms"
-    if not again and (dest / "grade.json").exists() and set(json.loads((dest / "names.json").read_text()).values()) == set(runs):
-        return "already graded"
+    dest = folder / str(1 + len(list(folder.glob("*/grade.json"))))
     shutil.rmtree(dest, ignore_errors=True)
     dest.mkdir(parents=True)
     order = list(runs)
@@ -275,7 +300,7 @@ def grade(suite: Suite, task: str, n: int, name: str, again: bool) -> str:
         key = ""
         if (k := suite.tasks[task] / "key.md").exists():
             key = f"\nWhat's known about a good result, as evidence and not a ceiling:\n{k.read_text().strip()}\n"
-        prompt = PROMPT.format(decision=suite.decision, dir=PROJECT, names=", ".join(names), key=key)
+        prompt = (FIND if suite.kind == "find" else PROMPT).format(decision=suite.decision, dir=PROJECT, names=", ".join(names), key=key)
         (dest / "prompt.md").write_text(prompt)
         env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "CODEX"))}
         box = sandbox(suite, task, Path(tmp), Path(scratch))
@@ -287,41 +312,50 @@ def grade(suite: Suite, task: str, n: int, name: str, again: bool) -> str:
                 # A grader woken by a background command can end on a message after its grade.
                 text = next(t for t in [got["report"], *reversed(got["texts"])] if "```json" in t)
                 marks, _ = json.JSONDecoder().raw_decode(text[text.rindex("```json") + 7:].lstrip())  # allows a stray closing brace
-                if set(marks["versions"]) != set(names):
-                    raise ValueError(f"graded {sorted(marks['versions'])}")
+                versions = found(marks["findings"], names) if suite.kind == "find" else marks["versions"]
+                if set(versions) != set(names):
+                    raise ValueError(f"graded {sorted(versions)}")
             except Exception as e:
                 why = f"{type(e).__name__}: {str(e)[-300:]}"
                 continue
             (dest / "grade.md").write_text(text)
-            (dest / "grade.json").write_text(json.dumps({"arms": {names[v]: m for v, m in marks["versions"].items()}, "cost": got["cost"]}, indent=1))
-            return " ".join(f"{names[v]} {m['score']}" for v, m in marks["versions"].items())
+            (dest / "grade.json").write_text(json.dumps({"arms": {names[v]: m for v, m in versions.items()}, "findings": marks.get("findings"), "cost": got["cost"]}, indent=1))
+            return " ".join(f"{names[v]} {m['score']}" for v, m in versions.items())
     return f"no grade: {why}"
 
 
-def compile_scores(suite: Suite, marks: list[tuple]) -> tuple[dict[str, float], dict[str, float]]:
-    """Give each arm one score from graders outside its company, and each grader its lean toward its own.
+def found(findings: list[dict], names: dict[str, str]) -> dict[str, dict]:
+    """Score each version by its share of the real problems; a task with none has no score."""
+    if stray := {v for f in findings for v in f["raised"]} - set(names) or {f["verdict"] for f in findings} - {"real", "minor", "wrong"}:
+        raise ValueError(f"unknown {sorted(stray)}")
+    real = [f for f in findings if f["verdict"] == "real"]
+    return {v: {"score": round(10 * sum(v in f["raised"] for f in real) / len(real), 2) if real else None, "wrong": [f["problem"] for f in findings if f["verdict"] == "wrong" and v in f["raised"]]} for v in names}
 
-    A strict grader would drag down only the arms it may grade, so each grading (one grader, one task) gets its own level,
+
+def compile_scores(suite: Suite, marks: list[tuple]) -> tuple[dict[str, float], dict[str, float], dict[tuple, float]]:
+    """Give each arm one score from graders outside its company, each grader its lean toward its own, and each grading its level.
+
+    A strict grader would drag down only the arms it may grade, so each grading (one grader, one task, one round) gets its own level,
     and an arm's score is how far it sits from that level, averaged, on top of the average level.
     """
     own = lambda grader, arm: suite.graders[grader]["agent"] == suite.arms[arm]["agent"]
-    used = [m for m in marks if not own(m[2], m[3])]
+    used = [m for m in marks if not own(m[2], m[4])]
     # With no outside grader for some arm, its own company's is all there is.
-    if {m[3] for m in used} != {m[3] for m in marks}:
+    if {m[4] for m in used} != {m[4] for m in marks}:
         used = marks
-    level, arm_gap = {}, {m[3]: 0.0 for m in used}
+    level, arm_gap = {}, {m[4]: 0.0 for m in used}
     for _ in range(500):
-        for key in {m[:3] for m in used}:
-            level[key] = mean([m[4]["score"] - arm_gap[m[3]] for m in used if m[:3] == key])
+        for key in {m[:4] for m in used}:
+            level[key] = mean([m[5]["score"] - arm_gap[m[4]] for m in used if m[:4] == key])
         for arm in arm_gap:
-            arm_gap[arm] = mean([m[4]["score"] - level[m[:3]] for m in used if m[3] == arm])
+            arm_gap[arm] = mean([m[5]["score"] - level[m[:4]] for m in used if m[4] == arm])
     shift = mean(level.values()) if level else 0
     lean = {}
     if used is not marks:
         for g in suite.graders:
-            if gaps := [m[4]["score"] - level[m[:3]] - arm_gap[m[3]] for m in marks if m[2] == g and own(g, m[3]) and m[:3] in level]:
+            if gaps := [m[5]["score"] - level[m[:4]] - arm_gap[m[4]] for m in marks if m[2] == g and own(g, m[4]) and m[:4] in level]:
                 lean[g] = mean(gaps)
-    return {arm: gap + shift for arm, gap in arm_gap.items()}, lean
+    return {arm: min(10, gap + shift) for arm, gap in arm_gap.items()}, lean, level
 
 
 def mean(xs) -> float:
@@ -337,23 +371,31 @@ def report(suite: Suite) -> str:
             if (d / "run.json").exists():
                 done[arm].append((task, json.loads((d / "run.json").read_text())))
             for g in suite.graders:
-                f = suite.out / "grades" / f"{task}-{n}" / g / "grade.json"
-                if f.exists() and arm in (x := json.loads(f.read_text())["arms"]):
-                    marks.append((task, n, g, arm, x[arm]))
-    scores, lean = compile_scores(suite, marks)
-    outside = lambda arm: [m for m in marks if m[3] == arm and (not lean or suite.graders[m[2]]["agent"] != suite.arms[arm]["agent"])]
+                for f in sorted((suite.out / "grades" / f"{task}-{n}" / g).glob("*/grade.json")):
+                    if arm in (x := json.loads(f.read_text())["arms"]):
+                        marks.append((task, n, g, f.parent.name, arm, x[arm]))
+    find = suite.kind == "find"
+    bad = "wrong" if find else "serious"
+    scored = [m for m in marks if m[5]["score"] is not None]
+    scores, lean, level = compile_scores(suite, scored)
+
+    def evened(ms: list[tuple], same: int) -> list[float]:
+        """Scores with each grading moved to the average level of its task or its grader, so a strict round doesn't lower the arms in it."""
+        return [min(10, m[5]["score"] - level[m[:4]] + mean([level[k] for k in level if k[same] == m[same]])) for m in ms if m[:4] in level]
+
+    outside = lambda arm, among: [m for m in among if m[4] == arm and (not lean or suite.graders[m[2]]["agent"] != suite.arms[arm]["agent"])]
     show = lambda xs, f: f.format(mean(xs)) if (xs := [x for x in xs if x is not None]) else "-"
     count = lambda xs: f"{sum(xs)}/{len(xs)}" if xs else "-"
-    lines = [f"**{suite.question}**", "", "| Arm | Score | Accepted | Check passed | Serious per run | Avg cost | Avg time | Read the skill |", "|---|---|---|---|---|---|---|---|"]
+    lines = [f"**{suite.question}**", "", f"| Arm | Score | Accepted | Check passed | {bad.capitalize()} per run | Avg cost | Avg time | Read the skill |", "|---|---|---|---|---|---|---|---|"]
     for arm in suite.arms:
-        rs, ms = [r for _, r in done[arm]], [m[4] for m in outside(arm)]
+        rs, ms = [r for _, r in done[arm]], [m[5] for m in outside(arm, marks)]
         score = f"{scores[arm]:.1f}" if arm in scores else "-"
-        lines.append(f"| {arm} | {score} | {count([bool(m['accept']) for m in ms])} | {count([r['check'] for r in rs if 'check' in r])} | {show([len(m['serious']) for m in ms], '{:.1f}')} | {show([r['cost'] for r in rs], '${:.2f}')} | {show([r['seconds'] / 60 for r in rs], '{:.1f} min')} | {count([r['read_skill'] for r in rs if 'read_skill' in r])} |")
+        lines.append(f"| {arm} | {score} | {count([bool(m['accept']) for m in ms if 'accept' in m])} | {count([r['check'] for r in rs if 'check' in r])} | {show([len(m[bad]) for m in ms], '{:.1f}')} | {show([r['cost'] for r in rs], '${:.2f}')} | {show([r['seconds'] / 60 for r in rs], '{:.1f} min')} | {count([r['read_skill'] for r in rs if 'read_skill' in r])} |")
     lines += ["", f"{len(suite.tasks)} tasks, {sum(map(len, done.values()))} finished runs, {void} void."]
     if len(suite.graders) > 1:
         lines += ["", "Each grader's own scores" + (", with * where it graded its own company:" if lean else ":"), "", "| Arm | " + " | ".join(suite.graders) + " |", "|---" * (len(suite.graders) + 1) + "|"]
         for arm in suite.arms:
-            cells = [show([m[4]["score"] for m in marks if m[2:4] == (g, arm)], "{:.1f}") + ("*" if lean and suite.graders[g]["agent"] == suite.arms[arm]["agent"] else "") for g in suite.graders]
+            cells = [show(evened([m for m in scored if (m[2], m[4]) == (g, arm)], 2), "{:.1f}") + ("*" if lean and suite.graders[g]["agent"] == suite.arms[arm]["agent"] else "") for g in suite.graders]
             lines.append(f"| {arm} | " + " | ".join(cells) + " |")
         if lean:
             lines += ["", "Points each grader adds for its own company: " + ", ".join(f"{g} {x:+.1f}" for g, x in lean.items()) + "."]
@@ -361,12 +403,12 @@ def report(suite: Suite) -> str:
     for task in suite.tasks:
         cells = []
         for arm in suite.arms:
-            score = show([m[4]["score"] for m in outside(arm) if m[0] == task], "{:.1f}")
+            score = show(evened([m for m in outside(arm, scored) if m[0] == task], 0), "{:.1f}")
             checks = [r["check"] for t, r in done[arm] if t == task and "check" in r]
             cells.append(score + (f" (check {count(checks)})" if checks else ""))
         lines.append(f"| {task} | " + " | ".join(cells) + " |")
-    lines += ["", "Serious problems, to open before believing a score:", ""]
-    lines += [f"- {task}, {arm}, run {n}, by {g}: {x}" for task, n, g, arm, m in marks for x in m["serious"]]
+    lines += ["", f"{'Wrong claims' if find else 'Serious problems'}, to open before believing a score:", ""]
+    lines += [f"- {task}, {arm}, run {n}, by {g}: {x}" for task, n, g, _, arm, m in marks for x in m[bad]]
     return "\n".join(lines) + "\n"
 
 
