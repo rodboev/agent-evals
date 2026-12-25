@@ -2,10 +2,47 @@
 """Run the same tasks with each version of a skill, prompt, or model, then have one grader judge the results side by side.
 
   run.py run SUITE      do every task with every arm; finished runs are kept, void ones rerun
+                        (try one first with --task and --arm)
   run.py grade SUITE    grade each task's finished work, names removed
   run.py report SUITE   print the comparison
 
-SUITE is a folder holding suite.toml. README.md describes it.
+Needs Linux, Python 3.11, git, bwrap, and a signed-in claude, codex, or agy.
+
+A suite is a folder:
+
+  suite.toml
+  tasks/{task}/prompt.md    what the agent is asked, worded as real work
+  tasks/{task}/files/       optional: starting files, added to the shared ones
+  tasks/{task}/setup.sh     optional: finishes the starting project, such as by cloning a repository
+  tasks/{task}/home/        optional: folders the run finds under your home in place of the real ones
+  tasks/{task}/key.md       optional: what's known about a good result; only the grader sees it
+  tasks/{task}/check.sh     optional: runs in the finished project; exit 0 passes
+  tasks/{task}/stubs/gh     optional: stands in for a real program and gives recorded answers
+
+suite.toml, with paths relative to it:
+
+  question = "Does the greeting skill make greetings friendlier?"   # heads the report
+  decision = "Report whether each greeting suits its reader."       # told to the grader, so don't name the change
+  files = "base"        # optional: the starting project every task shares
+  check = "check.sh"    # optional: one check for every task, given the task's folder
+  hide = ["~/code"]     # optional: other folders a run must not read
+  runs = 1              # runs of each task by each arm
+
+  [arms.old]
+  agent = "claude"      # claude, codex, or agy
+  model = "claude-opus-5-6"
+  effort = "medium"
+
+  [arms.new]
+  agent = "claude"
+  model = "claude-opus-5-6"
+  effort = "medium"
+  skills = ["../skills/greeting"]   # installed in the project
+  before = "note.md"                # optional: text put ahead of the task
+
+jobs, timeout in seconds, results, and a [grader] with agent, model, and effort are optional.
+
+Every arm gets the same project at the same path. The suite, results, other arms' skills, past sessions, and your own skills, instructions, hooks, and MCP servers are hidden, and web search is off. The network works, so a task whose answer is online needs a stub for the program that would fetch it.
 """
 
 from __future__ import annotations
@@ -106,6 +143,18 @@ def sandbox(suite: Suite, task: str, project: Path, scratch: Path) -> list[str]:
         # Under /tmp it's already gone; the project itself is bound separately.
         if path.is_dir() and not path.is_relative_to("/tmp"):
             box += ["--tmpfs", str(path.resolve())]
+    # A copy, since the run may write there. Each folder that holds files covers the real one.
+    if (home := suite.tasks[task] / "home").exists():
+        shutil.copytree(home, scratch / "home", symlinks=True)
+        covers: list[Path] = []
+        for folder, _, names in os.walk(scratch / "home"):
+            here = Path(folder)
+            if names and not any(here.is_relative_to(c) for c in covers):
+                covers.append(here)
+                real = HOME / here.relative_to(scratch / "home")
+                if not real.is_dir():
+                    raise RuntimeError(f"{real} must exist to be covered")
+                box += ["--bind", str(here), str(real.resolve())]
     for name, text in BLANK.items():
         if (HOME / name).exists():
             blank = scratch / name.replace("/", "_")

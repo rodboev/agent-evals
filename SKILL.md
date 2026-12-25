@@ -37,6 +37,8 @@ Before any arm runs, write what a good result does on each task, as an outcome r
 
 ## Run
 
+`run.py`, beside this file, does the runs, grading, and table; `run.py --help` describes a suite.
+
 - Give every arm the same task, starting files, tools, and limits, and change one thing between arms.
 - Start the agent as real work starts it, with its hooks, role, and opening message.
 - Hide the key, the other arms, and everything newer than the task, web access to it included. Replace each outside service with the answers it gave then.
