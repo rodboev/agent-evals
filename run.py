@@ -332,7 +332,7 @@ def found(findings: list[dict], names: dict[str, str]) -> dict[str, dict]:
     return {v: {"score": round(10 * sum(v in f["raised"] for f in real) / len(real), 2) if real else None, "wrong": [f["problem"] for f in findings if f["verdict"] == "wrong" and v in f["raised"]]} for v in names}
 
 
-def compile_scores(suite: Suite, marks: list[tuple]) -> tuple[dict[str, float], dict[str, float], dict[tuple, float]]:
+def compile_scores(suite: Suite, marks: list[tuple], passes: int = 500) -> tuple[dict[str, float], dict[str, float], dict[tuple, float]]:
     """Give each arm one score from graders outside its company, each grader its lean toward its own, and each grading its level.
 
     A strict grader would drag down only the arms it may grade, so each grading (one grader, one task, one round) gets its own level,
@@ -344,7 +344,7 @@ def compile_scores(suite: Suite, marks: list[tuple]) -> tuple[dict[str, float], 
     if {m[4] for m in used} != {m[4] for m in marks}:
         used = marks
     level, arm_gap = {}, {m[4]: 0.0 for m in used}
-    for _ in range(500):
+    for _ in range(passes):
         for key in {m[:4] for m in used}:
             level[key] = mean([m[5]["score"] - arm_gap[m[4]] for m in used if m[:4] == key])
         for arm in arm_gap:
@@ -356,6 +356,21 @@ def compile_scores(suite: Suite, marks: list[tuple]) -> tuple[dict[str, float], 
             if gaps := [m[5]["score"] - level[m[:4]] - arm_gap[m[4]] for m in marks if m[2] == g and own(g, m[4]) and m[:4] in level]:
                 lean[g] = mean(gaps)
     return {arm: min(10, gap + shift) for arm, gap in arm_gap.items()}, lean, level
+
+
+def level_with_best(suite: Suite, marks: list[tuple], scores: dict[str, float]) -> set[str]:
+    """Arms whose gap to the best could come from which tasks were picked: redraw the tasks 200 times, and see who's still behind in 95%."""
+    by_task = defaultdict(list)
+    for m in marks:
+        by_task[m[0]].append(m)
+    best, ahead, seen, draw = max(scores, key=scores.get), defaultdict(int), defaultdict(int), random.Random(1)
+    for _ in range(200):
+        picked = [((i, m[0]), *m[1:]) for i, t in enumerate(draw.choices(sorted(by_task), k=len(by_task))) for m in by_task[t]]
+        again, _, _ = compile_scores(suite, picked, 50)
+        for arm in again if best in again else []:
+            seen[arm] += 1
+            ahead[arm] += again[arm] < again[best]
+    return {arm for arm in scores if ahead[arm] < 0.95 * seen[arm] or not seen[arm]}
 
 
 def mean(xs) -> float:
@@ -375,6 +390,7 @@ def report(suite: Suite) -> str:
                     if arm in (x := json.loads(f.read_text())["arms"]):
                         marks.append((task, n, g, f.parent.name, arm, x[arm]))
     find = suite.kind == "find"
+    alone = sorted({m[4] for m in marks} - {m[4] for m in marks if suite.graders[m[2]]["agent"] != suite.arms[m[4]]["agent"]})
     bad = "wrong" if find else "serious"
     scored = [m for m in marks if m[5]["score"] is not None]
     scores, lean, level = compile_scores(suite, scored)
@@ -383,15 +399,21 @@ def report(suite: Suite) -> str:
         """Scores with each grading moved to the average level of its task or its grader, so a strict round doesn't lower the arms in it."""
         return [min(10, m[5]["score"] - level[m[:4]] + mean([level[k] for k in level if k[same] == m[same]])) for m in ms if m[:4] in level]
 
+    # Fewer tasks than this can't show how much the choice of task matters.
+    tied = level_with_best(suite, scored, scores) if len({m[0] for m in scored}) >= 5 else set(scores)
     outside = lambda arm, among: [m for m in among if m[4] == arm and (not lean or suite.graders[m[2]]["agent"] != suite.arms[arm]["agent"])]
     show = lambda xs, f: f.format(mean(xs)) if (xs := [x for x in xs if x is not None]) else "-"
     count = lambda xs: f"{sum(xs)}/{len(xs)}" if xs else "-"
-    lines = [f"**{suite.question}**", "", f"| Arm | Score | Accepted | Check passed | {bad.capitalize()} per run | Avg cost | Avg time | Read the skill |", "|---|---|---|---|---|---|---|---|"]
+    lines = [f"**{suite.question}**", "", f"| Arm | Score | Tied with best | Accepted | Check passed | {bad.capitalize()} per run | Avg cost | Avg time | Read the skill |", "|---|---|---|---|---|---|---|---|---|"]
     for arm in suite.arms:
         rs, ms = [r for _, r in done[arm]], [m[5] for m in outside(arm, marks)]
         score = f"{scores[arm]:.1f}" if arm in scores else "-"
-        lines.append(f"| {arm} | {score} | {count([bool(m['accept']) for m in ms if 'accept' in m])} | {count([r['check'] for r in rs if 'check' in r])} | {show([len(m[bad]) for m in ms], '{:.1f}')} | {show([r['cost'] for r in rs], '${:.2f}')} | {show([r['seconds'] / 60 for r in rs], '{:.1f} min')} | {count([r['read_skill'] for r in rs if 'read_skill' in r])} |")
+        lines.append(f"| {arm} | {score} | {'yes' if arm in tied else 'no'} | {count([bool(m['accept']) for m in ms if 'accept' in m])} | {count([r['check'] for r in rs if 'check' in r])} | {show([len(m[bad]) for m in ms], '{:.1f}')} | {show([r['cost'] for r in rs], '${:.2f}')} | {show([r['seconds'] / 60 for r in rs], '{:.1f} min')} | {count([r['read_skill'] for r in rs if 'read_skill' in r])} |")
     lines += ["", f"{len(suite.tasks)} tasks, {sum(map(len, done.values()))} finished runs, {void} void."]
+    if len({m[0] for m in scored}) < 5:
+        lines += ["", "Fewer than five scored tasks, so no gap here is sure."]
+    if alone and len({a["agent"] for a in suite.arms.values()}) > 1:
+        lines += ["", f"Only its own company graded {', '.join(alone)}, so every score here counts graders judging their own company. Add graders from other companies."]
     if len(suite.graders) > 1:
         lines += ["", "Each grader's own scores" + (", with * where it graded its own company:" if lean else ":"), "", "| Arm | " + " | ".join(suite.graders) + " |", "|---" * (len(suite.graders) + 1) + "|"]
         for arm in suite.arms:
