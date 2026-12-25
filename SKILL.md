@@ -23,6 +23,7 @@ Have an agent other than the change's author search past sessions, merged fixes,
 
 - Take the fewest tasks that show every behavior you listed, at least one of them a behavior the change could break.
 - Show the user one line per task before any run: what really happened, and why it separates the arms.
+- When comparing models or efforts, don't pick tasks by how one of them did, since that favors the others. A test of a fix needs tasks where the old wording failed.
 - Start each task at the last moment before the decision under test, with everything the agent had in view then, and stop it once the decision is made.
 - Drop a task you can't recreate faithfully, and record why.
 - When no past work fits, build a task shaped like real use, and say it's made up.
@@ -77,9 +78,9 @@ Read the transcripts of the runs that decide the result, and name what drove the
 - **Revise** when it still fails and the transcripts show why. Restate the principle rather than adding a clause for the failing task, then rerun the tasks it can affect.
 - **Ask for new ideas** from a fresh agent, given the failures and none of your theories, when revisions stop helping or the wording keeps growing.
 - **Revert** when the evidence shows the idea is wrong or its cost exceeds its gain. One failed wording shows neither.
-- **Repeat once** when it's too close to call. If it still is, take the simpler or cheaper arm.
+- **Repeat once** when it's too close to call: the gap could come from which tasks were picked or who graded. If it still is, take the simpler or cheaper arm.
 
-After shipping, check real runs for the same behavior. What happens there outranks the test.
+After shipping, check real runs for the same behavior. Change one thing at a time and record when, so those runs can show what it did. What happens there outranks the test.
 
 ## Report
 
