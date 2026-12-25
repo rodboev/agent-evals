@@ -56,7 +56,7 @@ When the change fixes a failure, the old arm must show it. The real run counts a
 
 - Tell the grader what the decision turns on, without naming the change, and have it report on that.
 - Regrade saved work when only the grading was wrong; rerun the arms only when their work was.
-- Give one grader every arm's work on a task, side by side, in random order and with names removed. Use a model that made none of the work when you can, and otherwise say so.
+- Give each grader every arm's work on a task, side by side, in random order and with names removed. Models favor their own company's work, so score each arm only with graders from other companies, corrected for how strict each grader is. Show every grader's scores beside that number.
 - Have it read the work in full, run what it needs to, and report for each arm what it does well, what's wrong, how serious each problem is, a score, and whether it would accept the work. Every problem cites its evidence.
 - Count wrong claims and needless additions against an arm, as well as what it missed. A fault the project already had counts only against an arm that makes it worse.
 - Let a check decide alone only on a clear-cut task. On a judged one, give its result to the grader as evidence, produced the same way for every arm.
