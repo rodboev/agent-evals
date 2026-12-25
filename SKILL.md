@@ -1,0 +1,83 @@
+---
+name: skill-evals
+description: Use when testing whether a skill, a prompt, an instruction, a model, or an effort level does its job, when comparing two versions of one, or when deciding what to do with such a test's result.
+---
+
+# Skill evals
+
+Test a change on real past work, beside what it replaces, and let someone who doesn't know which is which judge the results.
+
+An **arm** is one version under test: a wording, a model, or an effort. A **task** is one piece of real work every arm does.
+
+## Ask
+
+- Write one question whose answer changes what you'd do, and what you'd do for each answer.
+- When a failure raised the question, trace it first: who acted, what they were given, and whether they read the rule. Test the sentence that agent reads, through that agent.
+- List each behavior the change should alter and each it could break.
+- Reuse saved results that already answer it.
+- Tell the user the arms, runs, expected time, and cost, then run only those. Add an arm only when they agree.
+
+## Find tasks
+
+Have an agent other than the change's author search past sessions, merged fixes, and issues, reading what the acting agent actually received.
+
+- Take the fewest tasks that show every behavior you listed, at least one of them a behavior the change could break.
+- Write one line per task before any run: what really happened, and why it separates the arms.
+- Start each task at the last moment before the decision under test, and stop it once the decision is made.
+- Drop a task you can't recreate faithfully, and record why.
+- Set some tasks aside when the wording will be tuned, and run them only on the final version.
+- When no past work fits, build a task shaped like real use, and say it's made up.
+
+## Say what's right
+
+Write each task's key before any arm runs.
+
+- Take it from evidence no arm produced: the maintainer's fix, the issue's ask, or what users then hit.
+- State the outcome that passes and the one that fails, not the route. A fix is a reference; a better answer beats it.
+- Mark each task as clear-cut or judged.
+- Drop a key that rests only on nobody having complained.
+
+## Run
+
+- Give every arm the same task, starting files, tools, and limits, and change one thing between arms.
+- Start the agent as real work starts it, with its hooks, role, and opening message.
+- Hide the key, the other arms, and everything newer than the task, web access to it included. Replace each outside service with the answers it gave then.
+- Start one run first. Check that it has what the real run had, then start the rest at once.
+- Run each task once per arm. Repeat only a result too close to decide, or one that varies between runs.
+- Record each run's output, transcript, time, tokens, and list price.
+
+A run that couldn't start, lacked something the real one had, saw the answer, or noticed the test is void: fix the cause and rerun it. Never score it.
+
+## Confirm the test works
+
+The old arm must fail where the real run failed. When it passes, the task shows nothing: find what differs from the real run, or drop the task. A failure that happens only sometimes needs enough runs to see its rate.
+
+## Grade
+
+- Give one grader every arm's work on a task, side by side, in random order and with names removed. Use a model that made none of the work when you can, and otherwise say so.
+- Have it read the work in full, run what it needs to, and report for each arm what it does well, what's wrong, how serious each problem is, a score, and whether it would accept the work. Every problem cites its evidence.
+- Count wrong claims and needless additions against an arm, as well as what it missed.
+- Let a check decide alone only on a clear-cut task. On a judged one, give its result to the grader as evidence, produced the same way for every arm.
+- Compare scores only within one grading. Across gradings, compare each arm's gap to an arm both graded.
+
+## Check the grades
+
+Before believing a result, open the work behind every serious problem and every score that decides it. When a grade is wrong, fix what misled the grader and grade every arm of that task again.
+
+## Decide
+
+Read the transcripts of the runs that decide the result, and name what drove them.
+
+- **Keep** the change when it fixes what it should and breaks nothing listed.
+- **Re-examine** the task, setup, and grading when a result has no cause you can name, or every arm does the same.
+- **Revise** when it still fails and the transcripts show why. Restate the principle rather than adding a clause for the failing task, then rerun the tasks it can affect.
+- **Ask for new ideas** from a fresh agent, given the failures and none of your theories, after three revisions, or sooner when the wording keeps growing.
+- **Revert** when the evidence shows the idea is wrong or its cost exceeds its gain. One failed wording shows neither.
+- **Repeat once** when it's too close to call. If it still is, take the simpler or cheaper arm.
+
+## Report
+
+- Lead with the decision, then one table: each arm's score, how many results you'd accept, serious problems, average cost, and average time.
+- Say how many tasks and runs it rests on, what was void, and what it can't show.
+- Save the question, tasks, keys, grades, and result beside the skill they test, so the next change can rerun them. Delete copies of repositories and build output.
+- Retire a task once the skill no longer creates its situation.
