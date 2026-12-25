@@ -12,9 +12,9 @@ An **arm** is one version under test: a wording, a model, or an effort. A **task
 ## Ask
 
 - Write one question whose answer changes what you'd do, and what you'd do for each answer.
-- When a failure raised the question, trace it first: who acted, what they were given, and whether they read the rule. Test the sentence that agent reads, through that agent.
+- When a failure raised the question, trace it first: who acted, what they were given, and whether they read the rule. Test the sentence that agent reads, through that agent. When the question is whether a step happens at all, run the whole process that should start it.
 - List each behavior the change should alter and each it could break.
-- Reuse saved results that already answer it.
+- Skip the test when saved results or a plain reading already answer it.
 - Tell the user the arms, runs, expected time, and cost as the first run starts.
 
 ## Find tasks
@@ -22,20 +22,18 @@ An **arm** is one version under test: a wording, a model, or an effort. A **task
 Have an agent other than the change's author search past sessions, merged fixes, and issues, reading what the acting agent actually received.
 
 - Take the fewest tasks that show every behavior you listed, at least one of them a behavior the change could break.
-- Write one line per task before any run: what really happened, and why it separates the arms.
-- Start each task at the last moment before the decision under test, and stop it once the decision is made.
+- Show the user one line per task before any run: what really happened, and why it separates the arms.
+- Start each task at the last moment before the decision under test, with everything the agent had in view then, and stop it once the decision is made.
 - Drop a task you can't recreate faithfully, and record why.
-- Set some tasks aside when the wording will be tuned, and run them only on the final version.
 - When no past work fits, build a task shaped like real use, and say it's made up.
 
 ## Say what's right
 
-Write each task's key before any arm runs.
+Before any arm runs, write what a good result does on each task, as an outcome rather than a route.
 
-- Take it from evidence no arm produced: the maintainer's fix, the issue's ask, or what users then hit.
-- State the outcome that passes and the one that fails, not the route. A fix is a reference; a better answer beats it.
-- Mark each task as clear-cut or judged.
-- Drop a key that rests only on nobody having complained.
+- Take it from evidence no arm produced: the maintainer's fix, the issue's ask, or what users then hit. A merged fix shows only that it passed review, so a better answer beats it.
+- Mark each task as clear-cut, with a key that settles it, or judged, with the evidence the grader weighs.
+- Don't count nobody having complained as evidence.
 
 ## Run
 
@@ -50,10 +48,12 @@ A run that couldn't start, lacked something the real one had, saw the answer, or
 
 ## Confirm the test works
 
-The old arm must fail where the real run failed. When it passes, the task shows nothing: find what differs from the real run, or drop the task. A failure that happens only sometimes needs enough runs to see its rate.
+When the change fixes a failure, the old arm must show it. The real run counts as the old arm when nothing but the change differs. When a rerun of the old arm passes, the task shows nothing: find what differs from the real run, or drop the task. A failure that happens only sometimes needs enough runs to see its rate.
 
 ## Grade
 
+- Tell the grader what the decision turns on, and have it report on that.
+- Regrade saved work when only the grading was wrong; rerun the arms only when their work was.
 - Give one grader every arm's work on a task, side by side, in random order and with names removed. Use a model that made none of the work when you can, and otherwise say so.
 - Have it read the work in full, run what it needs to, and report for each arm what it does well, what's wrong, how serious each problem is, a score, and whether it would accept the work. Every problem cites its evidence.
 - Count wrong claims and needless additions against an arm, as well as what it missed.
@@ -62,7 +62,7 @@ The old arm must fail where the real run failed. When it passes, the task shows 
 
 ## Check the grades
 
-Before believing a result, open the work behind every serious problem and every score that decides it. When a grade is wrong, fix what misled the grader and grade every arm of that task again.
+Before believing a result, open the work behind every serious problem and every score that decides it. When a grade is wrong, fix what misled the grader and grade every arm of that task again. Report any grade you changed by hand, and the result without the change.
 
 ## Decide
 
@@ -70,14 +70,17 @@ Read the transcripts of the runs that decide the result, and name what drove the
 
 - **Keep** the change when it fixes what it should and breaks nothing listed.
 - **Re-examine** the task, setup, and grading when a result has no cause you can name, or every arm does the same.
+- **Keep part** when it helps without fully working: keep what helped, and propose what to try next.
 - **Revise** when it still fails and the transcripts show why. Restate the principle rather than adding a clause for the failing task, then rerun the tasks it can affect.
-- **Ask for new ideas** from a fresh agent, given the failures and none of your theories, after three revisions, or sooner when the wording keeps growing.
+- **Ask for new ideas** from a fresh agent, given the failures and none of your theories, when revisions stop helping or the wording keeps growing.
 - **Revert** when the evidence shows the idea is wrong or its cost exceeds its gain. One failed wording shows neither.
 - **Repeat once** when it's too close to call. If it still is, take the simpler or cheaper arm.
 
+After shipping, check real runs for the same behavior. What happens there outranks the test.
+
 ## Report
 
-- Lead with the decision, then one table: each arm's score, how many results you'd accept, serious problems, average cost, and average time.
+- Lead with the decision, then one table: each arm's score, how many results you'd accept, serious problems, average cost, and average time. Keep every arm tried so far in that table, and show the text of every wording tried.
 - Say how many tasks and runs it rests on, what was void, and what it can't show.
 - Save the question, tasks, keys, grades, and result beside the skill they test, so the next change can rerun them. Delete copies of repositories and build output.
 - Retire a task once the skill no longer creates its situation.
