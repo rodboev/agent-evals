@@ -1,0 +1,5 @@
+# USD per million tokens: input, cached input, output. Claude reports its own cost.
+"gpt-6.3-astra" = [8, 0.40, 40]
+"gpt-6.1-terra" = [1, 0.05, 5]
+"gemini-4-neon" = [3, 0.15, 15]
+"gemini-helium" = [1.5, 0.075, 7.5]
