@@ -15,7 +15,7 @@ An **arm** is one version under test: a wording, a model, or an effort. A **task
 - When a failure raised the question, trace it first: who acted, what they were given, and whether they read the rule. Test the sentence that agent reads, through that agent.
 - List each behavior the change should alter and each it could break.
 - Reuse saved results that already answer it.
-- Tell the user the arms, runs, expected time, and cost, then run only those. Add an arm only when they agree.
+- Tell the user the arms, runs, expected time, and cost as the first run starts.
 
 ## Find tasks
 
