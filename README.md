@@ -10,4 +10,6 @@ A score is only useful if you know what to do with it. The guide tells your agen
 
 It works for a skill, a prompt, a single sentence, or a choice of model, with Claude, Codex, and Gemini. To start, point your agent at [SKILL.md](SKILL.md) and tell it which change you doubt.
 
+We used it to pick the model for each job in our own coding workflow, from planning to review: [see the scores](https://rodboev.github.io/agent-evals/).
+
 Every trial we run, including the ones that don't go our way, is written up in [Discussions](https://github.com/rodboev/agent-evals/discussions).
