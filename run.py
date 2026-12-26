@@ -4,7 +4,8 @@
   run.py run SUITE      do every task with every arm; finished runs are kept, void ones rerun
                         (try one first with --task and --arm)
   run.py grade SUITE    grade each task's finished work, names removed; an arm added later is graded
-                        beside the first two arms from outside the grader's company
+                        beside the first two arms from outside the grader's company,
+                        or beside every arm when kind is "find"
   run.py report SUITE   print the comparison
 
 Needs Linux, Python 3.11, git, bwrap, and a signed-in claude, codex, or agy.
@@ -275,8 +276,9 @@ def grade(suite: Suite, task: str, n: int, name: str, again: bool) -> str:
         if not new:
             return "already graded"
         # Arms graded before show how strict this round is, which only another company's arms can.
+        # When finding problems they all stay, since the score is a share of what every arm raised.
         old = sorted((arm for arm in runs if arm in graded), key=lambda arm: suite.arms[arm]["agent"] == grader["agent"])
-        runs = {arm: runs[arm] for arm in new + old[:2]}
+        runs = {arm: runs[arm] for arm in new + (old if suite.kind == "find" else old[:2])}
     if len(runs) < 2:
         return "needs two finished arms"
     dest = folder / str(1 + len(list(folder.glob("*/grade.json"))))
