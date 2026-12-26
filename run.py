@@ -355,7 +355,7 @@ def compile_scores(suite: Suite, marks: list[tuple], passes: int = 500) -> tuple
         for g in suite.graders:
             if gaps := [m[5]["score"] - level[m[:4]] - arm_gap[m[4]] for m in marks if m[2] == g and own(g, m[4]) and m[:4] in level]:
                 lean[g] = mean(gaps)
-    return {arm: min(10, gap + shift) for arm, gap in arm_gap.items()}, lean, level
+    return {arm: max(0, min(10, gap + shift)) for arm, gap in arm_gap.items()}, lean, level
 
 
 def level_with_best(suite: Suite, marks: list[tuple], scores: dict[str, float]) -> set[str]:
@@ -397,7 +397,7 @@ def report(suite: Suite) -> str:
 
     def evened(ms: list[tuple], same: int) -> list[float]:
         """Scores with each grading moved to the average level of its task or its grader, so a strict round doesn't lower the arms in it."""
-        return [min(10, m[5]["score"] - level[m[:4]] + mean([level[k] for k in level if k[same] == m[same]])) for m in ms if m[:4] in level]
+        return [max(0, min(10, m[5]["score"] - level[m[:4]] + mean([level[k] for k in level if k[same] == m[same]]))) for m in ms if m[:4] in level]
 
     # Fewer tasks than this can't show how much the choice of task matters.
     tied = level_with_best(suite, scored, scores) if len({m[0] for m in scored}) >= 5 else set(scores)
