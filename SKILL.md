@@ -12,7 +12,8 @@ An **arm** is one version under test: a wording, a model, or an effort. A **task
 ## Ask
 
 - Write one question whose answer changes what you'd do, and what you'd do for each answer.
-- When a failure raised the question, trace it first: who acted, what they were given, and whether they read the rule. Test the sentence that agent reads, through that agent. When the question is whether a step happens at all, run the whole process that should start it.
+- When a failure raised the question, trace it first: who acted, what they were given, and whether the rule was skipped, ran and failed, or can't do the job. Test the sentence that agent reads, through that agent. When the question is whether a step happens at all, run the whole process that should start it.
+- Find what was already tried for the same problem, what each attempt fixed and broke, and why it was dropped. A change that brings one back needs a task showing its old failure doesn't return.
 - List each behavior the change should alter and each it could break.
 - Skip the test when saved results or a plain reading already answer it.
 - Tell the user the arms, runs, expected time, and cost as the first run starts.
