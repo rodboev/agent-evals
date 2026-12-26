@@ -4,7 +4,7 @@
   run.py run SUITE      do every task with every arm; finished runs are kept, void ones rerun
                         (try one first with --task and --arm)
   run.py grade SUITE    grade each task's finished work, names removed; an arm added later is graded
-                        beside the first two arms from outside the grader's company,
+                        beside the first two arms from outside the grader's provider,
                         or beside every arm when kind is "find"
   run.py report SUITE   print the comparison
 
@@ -44,7 +44,7 @@ suite.toml, with paths relative to it:
   skills = ["../skills/greeting"]   # installed in the project
   before = "note.md"                # optional: text put ahead of the task
 
-jobs, timeout in seconds, and results are optional. So are graders, each a [graders.name] with agent, model, and effort; without any, Sonnet grades alone. Models favor their own company's work, so with graders from several companies an arm's score comes only from the others. Comparing arms from two companies takes graders from all three, so that at least one grades both.
+jobs, timeout in seconds, and results are optional. So are graders, each a [graders.name] with agent, model, and effort; without any, Sonnet grades alone. Models favor their own provider's work, so when arms come from several providers and graders do too, an arm's score comes only from the others. Comparing arms from two providers takes graders from all three, so that at least one grades both.
 
 Every arm gets the same project at the same path. The suite, results, other arms' skills, past sessions, and your own skills, instructions, hooks, and MCP servers are hidden, and web search is off. The network works, so a task whose answer is online needs a stub for the program that would fetch it.
 """
@@ -275,7 +275,7 @@ def grade(suite: Suite, task: str, n: int, name: str, again: bool) -> str:
         new = [arm for arm in runs if arm not in graded]
         if not new:
             return "already graded"
-        # Arms graded before show how strict this round is, which only another company's arms can.
+        # Arms graded before show how strict this round is, which only another provider's arms can.
         # When finding problems they all stay, since the score is a share of what every arm raised.
         old = sorted((arm for arm in runs if arm in graded), key=lambda arm: suite.arms[arm]["agent"] == grader["agent"])
         runs = {arm: runs[arm] for arm in new + (old if suite.kind == "find" else old[:2])}
@@ -335,15 +335,16 @@ def found(findings: list[dict], names: dict[str, str]) -> dict[str, dict]:
 
 
 def compile_scores(suite: Suite, marks: list[tuple], passes: int = 500) -> tuple[dict[str, float], dict[str, float], dict[tuple, float]]:
-    """Give each arm one score from graders outside its company, each grader its lean toward its own, and each grading its level.
+    """Give each arm one score from graders outside its provider, each grader its lean toward its own, and each grading its level.
 
     A strict grader would drag down only the arms it may grade, so each grading (one grader, one task, one round) gets its own level,
     and an arm's score is how far it sits from that level, averaged, on top of the average level.
     """
     own = lambda grader, arm: suite.graders[grader]["agent"] == suite.arms[arm]["agent"]
     used = [m for m in marks if not own(m[2], m[4])]
-    # With no outside grader for some arm, its own company's is all there is.
-    if {m[4] for m in used} != {m[4] for m in marks}:
+    # With no outside grader for some arm, its own provider's is all there is.
+    # When every arm is from one provider, a grader's lean toward it can't favor one arm over another.
+    if {m[4] for m in used} != {m[4] for m in marks} or len({suite.arms[m[4]]["agent"] for m in marks}) == 1:
         used = marks
     level, arm_gap = {}, {m[4]: 0.0 for m in used}
     for _ in range(passes):
@@ -415,14 +416,14 @@ def report(suite: Suite) -> str:
     if len({m[0] for m in scored}) < 5:
         lines += ["", "Fewer than five scored tasks, so no gap here is sure."]
     if alone and len({a["agent"] for a in suite.arms.values()}) > 1:
-        lines += ["", f"Only its own company graded {', '.join(alone)}, so every score here counts graders judging their own company. Add graders from other companies."]
+        lines += ["", f"Only its own provider graded {', '.join(alone)}, so every score here counts graders judging their own provider. Add graders from other providers."]
     if len(suite.graders) > 1:
-        lines += ["", "Each grader's own scores" + (", with * where it graded its own company:" if lean else ":"), "", "| Arm | " + " | ".join(suite.graders) + " |", "|---" * (len(suite.graders) + 1) + "|"]
+        lines += ["", "Each grader's own scores" + (", with * where it graded its own provider:" if lean else ":"), "", "| Arm | " + " | ".join(suite.graders) + " |", "|---" * (len(suite.graders) + 1) + "|"]
         for arm in suite.arms:
             cells = [show(evened([m for m in scored if (m[2], m[4]) == (g, arm)], 2), "{:.1f}") + ("*" if lean and suite.graders[g]["agent"] == suite.arms[arm]["agent"] else "") for g in suite.graders]
             lines.append(f"| {arm} | " + " | ".join(cells) + " |")
         if lean:
-            lines += ["", "Points each grader adds for its own company: " + ", ".join(f"{g} {x:+.1f}" for g, x in lean.items()) + "."]
+            lines += ["", "Points each grader adds for its own provider: " + ", ".join(f"{g} {x:+.1f}" for g, x in lean.items()) + "."]
     lines += ["", "| Task | " + " | ".join(suite.arms) + " |", "|---" * (len(suite.arms) + 1) + "|"]
     for task in suite.tasks:
         cells = []

@@ -35,6 +35,7 @@ Before any arm runs, write what a good result does on each task, as an outcome r
 
 - Take it from evidence no arm produced: the maintainer's fix, the issue's ask, or what users then hit. A merged fix shows only that it passed review, so a better answer beats it.
 - Mark each task as clear-cut, with a key that settles it, or judged, with the evidence the grader weighs.
+- Mark which expectations a person asked for and which an agent added. Losing an added one counts only when a user would miss it.
 - Don't count nobody having complained as evidence.
 
 ## Run
@@ -58,7 +59,8 @@ When the change fixes a failure, the old arm must show it. The real run counts a
 
 - Tell the grader what the decision turns on, without naming the change, and have it report on that.
 - Regrade saved work when only the grading was wrong; rerun the arms only when their work was.
-- Give each grader every arm's work on a task, side by side, in random order and with names removed. Models favor their own company's work, so score each arm only with graders from other companies, corrected for how strict each grader is. Show every grader's scores beside that number.
+- Give each grader every arm's work on a task, side by side, in random order and with names removed. Models favor their own provider's work, so when arms come from different providers, score each only with graders from the others, corrected for how strict each grader is. When every arm comes from one provider, use graders from two and count both. Show every grader's scores beside that number.
+- Graders differ in what they punish: one marks down what's missing, another what's extra. Ask for the two separately, and when graders pick different winners, settle it from the evidence or call it undecided.
 - Have it read the work in full, run what it needs to, and report for each arm what it does well, what's wrong, how serious each problem is, a score, and whether it would accept the work. Every problem cites its evidence.
 - Count wrong claims and needless additions against an arm, as well as what it missed. A fault the project already had counts only against an arm that makes it worse.
 - Let a check decide alone only on a clear-cut task. On a judged one, give its result to the grader as evidence, produced the same way for every arm.
@@ -76,7 +78,7 @@ Read the transcripts of the runs that decide the result, and name what drove the
 - **Keep** the change when it fixes what it should and breaks nothing listed.
 - **Re-examine** the task, setup, and grading when a result has no cause you can name, or every arm does the same.
 - **Keep part** when it helps without fully working: keep what helped, and propose what to try next.
-- **Revise** when it still fails and the transcripts show why. Restate the principle rather than adding a clause for the failing task, then rerun the tasks it can affect.
+- **Revise** when it still fails and the transcripts show why. Restate the principle rather than adding a clause for the failing task, then rerun the tasks it can affect. When the reason an earlier version was dropped turns out wrong, compare that version again too.
 - **Ask for new ideas** from a fresh agent, given the failures and none of your theories, when revisions stop helping or the wording keeps growing.
 - **Revert** when the evidence shows the idea is wrong or its cost exceeds its gain. One failed wording shows neither.
 - **Repeat once** when it's too close to call: the gap could come from which tasks were picked or who graded. If it still is, take the simpler or cheaper arm.
