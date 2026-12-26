@@ -1,9 +1,9 @@
 ---
-name: agent-evals
+name: evals
 description: Use when testing whether a skill, a prompt, an instruction, a model, or an effort level does its job, when comparing two versions of one, or when deciding what to do with such a test's result.
 ---
 
-# Agent evals
+# Evals
 
 Test a change on real past work, beside what it replaces, and let someone who doesn't know which is which judge the results.
 
