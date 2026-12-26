@@ -180,7 +180,12 @@ def sandbox(suite: Suite, task: str, project: Path, scratch: Path) -> list[str]:
     # Each stub covers every copy of the real program, since a login shell rebuilds PATH.
     for stub in sorted((suite.tasks[task] / "stubs").glob("*")):
         found = subprocess.run(["bash", "-lc", f"type -ap {stub.name}"], capture_output=True, text=True).stdout.split()
-        for real in {os.path.realpath(f) for f in found}:
+        real_paths = {os.path.realpath(f) for f in found}
+        # A mise shim leads to mise itself, which also starts every other tool, so cover the versions it installed.
+        if any(Path(r).name == "mise" for r in real_paths):
+            real_paths = {r for r in real_paths if Path(r).name != "mise"}
+            real_paths |= {os.path.realpath(f) for f in (HOME / ".local/share/mise/installs" / stub.name).glob(f"**/{stub.name}") if f.is_file()}
+        for real in real_paths:
             box += ["--ro-bind", str(stub), real]
     return box
 
